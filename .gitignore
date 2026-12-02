@@ -1,0 +1,23 @@
+# Віртуальні середовища.
+.venv/
+.venv-*/
+
+# Кеші та результати збирання.
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Згенеровані звіти програми.
+out/
+
+# Локальні файли IDE та ОС.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
