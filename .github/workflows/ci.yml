@@ -53,10 +53,32 @@ jobs:
           echo "$actual"
           test "$actual" = "$expected"
           "$WHEEL_PY" -m kzp_infra.cli
+      - name: Lab 6 CLI on control and broken CSV
+        run: |
+          "$WHEEL_PY" -m kzp_lab06.cli --version
+          "$WHEEL_PY" -m kzp_lab06.cli data/input.csv out/lab06-report.txt
+          grep -qx 'Загальна вартість споживання: 2126.97' out/lab06-report.txt
+          "$WHEEL_PY" -m kzp_lab06.cli data/empty.csv out/lab06-empty.txt
+          grep -qx 'Записів: 0' out/lab06-empty.txt
+          set +e
+          "$WHEEL_PY" -m kzp_lab06.cli data/broken.csv out/lab06-broken.txt 2> out/lab06-broken.err
+          code=$?
+          set -e
+          cat out/lab06-broken.err
+          test "$code" -eq 1
+          grep -q 'Рядок 3, поле value' out/lab06-broken.err
+          test ! -e out/lab06-broken.txt
       - name: Upload wheel
         if: ${{ success() }}
         uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.os }}-py${{ matrix.python-version }}-${{ github.run_number }}
           path: dist/*.whl
+          if-no-files-found: error
+      - name: Upload reports
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.os }}-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: out/
           if-no-files-found: error
