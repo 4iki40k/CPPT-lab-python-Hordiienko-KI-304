@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kzp-python-hordiienko"
-version = "0.2.0"
+version = "0.3.0"
 description = "Python labs for the cross-platform programming course, variant 9"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,6 +19,7 @@ dev = [
 [project.scripts]
 kzp-infra = "kzp_infra.cli:main"
 kzp-lab06 = "kzp_lab06.cli:main"
+kzp-lab07 = "kzp_lab07.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
