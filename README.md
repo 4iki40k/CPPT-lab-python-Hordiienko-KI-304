@@ -13,7 +13,7 @@ https://github.com/4iki40k/CPPT-lab-java-Hordiienko-KI-304
 | --- | --- | --- | --- |
 | Інфраструктура | 0.1.0 | [v1](https://github.com/4iki40k/CPPT-lab-python-Hordiienko-KI-304/tree/v1) | `kzp_infra` |
 | Лабораторна №6 | 0.2.0 | [v2](https://github.com/4iki40k/CPPT-lab-python-Hordiienko-KI-304/tree/v2) | `kzp_lab06` |
-| Лабораторна №7 | 0.3.0 | v3 | `kzp_lab07` |
+| Лабораторна №7 | 0.3.0 | [v3](https://github.com/4iki40k/CPPT-lab-python-Hordiienko-KI-304/tree/v3) | `kzp_lab07` |
 
 Тег `vN` позначає N-й прийнятий етап Python-репозиторію; версія пакета
 зберігається в `pyproject.toml` і повертається ключем `--version`.
