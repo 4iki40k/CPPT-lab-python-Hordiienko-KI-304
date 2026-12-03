@@ -12,7 +12,8 @@ https://github.com/4iki40k/CPPT-lab-java-Hordiienko-KI-304
 | Етап | Версія пакета | Git-тег | Пакет |
 | --- | --- | --- | --- |
 | Інфраструктура | 0.1.0 | [v1](https://github.com/4iki40k/CPPT-lab-python-Hordiienko-KI-304/tree/v1) | `kzp_infra` |
-| Лабораторна №6 | 0.2.0 | v2 | `kzp_lab06` |
+| Лабораторна №6 | 0.2.0 | [v2](https://github.com/4iki40k/CPPT-lab-python-Hordiienko-KI-304/tree/v2) | `kzp_lab06` |
+| Лабораторна №7 | 0.3.0 | v3 | `kzp_lab07` |
 
 Тег `vN` позначає N-й прийнятий етап Python-репозиторію; версія пакета
 зберігається в `pyproject.toml` і повертається ключем `--version`.
@@ -27,6 +28,7 @@ https://github.com/4iki40k/CPPT-lab-java-Hordiienko-KI-304
 | --- | --- |
 | `python/infra` | pyproject.toml, venv, pytest, ruff, wheel, CLI та CI |
 | `python/lab06` | Лабораторна №6: обробка CSV засобами Python |
+| `python/lab07` | Лабораторна №7: об'єктно-орієнтована обробка даних |
 
 Завдання й дефекти фіксуються через GitHub Issues з мітками `infra`, `feature`,
 `test`, `docs`, `bug`. Правила ролей ШІ — у каталозі `ai/`.
@@ -130,6 +132,77 @@ kzp-lab06 --version
 Помилка даних: Рядок 3, поле value: має бути числом, отримано 'три'
 ```
 
+## Лабораторна №7: об'єктна модель
+
+Словникові записи лабораторної №6 замінено об'єктами з власною поведінкою.
+CSV, контрольні файли, аргументи CLI, коди завершення й текст звіту не змінилися.
+Пакет `kzp_lab06` залишено як еталон для порівняння звітів.
+
+```text
+Billable (Protocol: meter, date, value, tariff, cost())
+        ⋮ структурна відповідність
+Reading — @property value/tariff із setter, meter/date лише для читання
+    ├── ElectricityReading — night_share, night_coefficient
+    └── WaterReading       — wastewater_tariff
+MeterTotal, ReadingSummary — @dataclass(frozen=True)
+```
+
+| До (ЛР6) | Після (ЛР7) |
+| --- | --- |
+| `dict` / `ReadingRecord` | Екземпляр `ElectricityReading` або `WaterReading` |
+| Перевірки значень у loader | Інваріанти в setter-ах і конструкторі моделі |
+| `value * tariff` у функції analysis | Поліморфний `reading.cost()` |
+| Словник підсумку | `ReadingSummary` і `MeterTotal` (frozen dataclass) |
+
+### Модель (`models.py`)
+
+- `Reading(meter, reading_date, value, tariff)` — `value` і `tariff` мають setter:
+  скінченне невід'ємне число (0 допустимо; `bool`, рядок, NaN, нескінченність,
+  від'ємне — `InvalidReadingError` з полем, стан не змінюється). `meter` обрізається
+  й не може бути порожнім, `date` — `datetime.date`; обидва без setter-а.
+  `cost()` у базовому класі — `NotImplementedError`.
+- `ElectricityReading`: `value × tariff × (1 − night_share) + value × tariff × night_share × night_coefficient`,
+  частка й коефіцієнт у межах 0..1 (типово 0 і 0.5).
+- `WaterReading`: `value × tariff + value × wastewater_tariff` (типово 0).
+- З типовими параметрами обидві формули дають `value × tariff`, тому CSV із чотирма
+  полями дає ту саму вартість, що й у ЛР6. Різницю формул показують тести.
+  Це навчальні формули, а не фактичні тарифи постачальників.
+- `__str__` — «лічильник (дата): значення» (рядок звіту), `__repr__` — тип і всі
+  параметри (відтворює рівний об'єкт), `__eq__` — той самий конкретний клас і повний стан,
+  `NotImplemented` для інших типів. Об'єкти змінні, тому `__hash__ = None`.
+  `__lt__` впорядковує за датою й назвою лічильника.
+- `MeterTotal(meter, consumption, cost)` — `frozen=True, order=True`, витрати за лічильником.
+- `ReadingSummary` — `frozen=True`; колекції зберігаються як `tuple` і `frozenset`.
+
+### Підтипи й фабрика
+
+`loader.reading_type` вибирає підтип за назвою лічильника без урахування регістру:
+префікс «електр» → `ElectricityReading`, «вода» → `WaterReading`. Інші назви
+(наприклад, «Газ») відхиляються `DataError` у полі `meter`. Це єдине місце, де код
+знає конкретні класи; `analysis.py` працює лише через протокол `Billable`
+і не викликає `isinstance` (перевірено тестом за AST модуля). Сторонній клас,
+що лише має потрібні властивості й `cost()`, теж обробляється — качина типізація.
+
+Порушення інваріанта моделі loader перетворює на `DataError` з номером рядка,
+полем і `InvalidReadingError` у `__cause__`.
+
+### Безпечний запис звіту
+
+`SafeReportWriter` — власний контекстний менеджер: пише в тимчасовий файл поруч
+із цільовим і після успішного блоку замінює ним звіт через `os.replace`. Якщо в блоці
+виник виняток, файл закривається, тимчасовий файл видаляється, старий звіт не змінюється,
+а виняток не пригнічується.
+
+### Запуск
+
+```bash
+python -m kzp_lab07.cli data/input.csv out/summary-lab07.txt
+kzp-lab07 data/input.csv out/summary-lab07.txt --threshold 100
+kzp-lab07 --version
+```
+
+Аргументи, коди завершення й текст звіту — як у лабораторній №6.
+
 ## Середовище
 
 Потрібен Python 3.11 або новіший (локально перевірено на 3.14).
@@ -164,6 +237,7 @@ python -m ruff format --check .
 python -m build --wheel
 python -m kzp_infra.cli --version
 python -m kzp_lab06.cli data/input.csv out/summary.txt
+python -m kzp_lab07.cli data/input.csv out/summary-lab07.txt
 ```
 
 Версії pytest, ruff, build, setuptools і wheel зафіксовано точно в `pyproject.toml`.
@@ -190,6 +264,9 @@ ubuntu-latest, windows-latest, macos-latest × Python 3.11 і 3.14. Кожен j
 і публікує wheel як артефакт `wheel-<ОС>-py<версія>-<номер запуску>`.
 Встановлений з wheel CLI лабораторної №6 запускається на контрольному, порожньому
 й пошкодженому CSV: перевіряються рядки звіту, код 1 і повідомлення з номером рядка.
+CLI лабораторної №7 з того самого wheel запускається на тих самих файлах і порогах
+0, 50, 120.5, 200; `diff` підтверджує, що звіти й повідомлення про помилку збігаються
+зі звітами лабораторної №6.
 Звіти публікуються як артефакт `reports-<ОС>-py<версія>-<номер запуску>`.
 Номер запуску не є версією пакета.
 
@@ -203,3 +280,14 @@ ubuntu-latest, windows-latest, macos-latest × Python 3.11 і 3.14. Кожен j
 | `test_lab06_analysis.py` | Строгий поріг, порожній відбір, множина, словники, дублікати, максимум і рівність, `make_summary` з `*args`, типовим параметром і `**kwargs` |
 | `test_lab06_reporting.py` | Повний текст звіту, порожній звіт, незалежність від порядку рядків, запис UTF-8/LF, створення каталогу, перезапис |
 | `test_lab06_cli.py` | Коди 0/1/2, stdout і файл, `--threshold`, `--version`, запуск `python -m`, імпорт без запуску |
+
+Для лабораторної №7:
+
+| Файл | Що перевіряє |
+| --- | --- |
+| `test_lab07_models.py` | Setter: коректне, нульове, граничні та хибні значення без зміни стану; read-only поля; формули підтипів і межі параметрів; `__str__`, `__repr__`, `__eq__`, дублікати, нехешованість, `__lt__`; frozen dataclass; протокол |
+| `test_lab07_loader.py` | Фабрика підтипів, невідомий лічильник, інваріант моделі → `DataError` з cause, порожній вхід, хибні рядки, дублікати |
+| `test_lab07_analysis.py` | Відбір, множина, `MeterTotal`, поліморфний `cost()`, качина типізація стороннього класу, `ReadingSummary`, відсутність `isinstance` в analysis |
+| `test_lab07_reporting.py` | Звіт ЛР7 = звіт ЛР6, `SafeReportWriter`: заміна, закриття й відкат при винятку, каталог замість файла |
+| `test_lab07_compat.py` | Однакові звіти ЛР6/ЛР7 на контрольних файлах, 36-рядковому CSV і різних порогах; однакова помилка CLI |
+| `test_lab07_cli.py` | Ті самі сценарії CLI, що й для ЛР6 |
