@@ -68,6 +68,26 @@ jobs:
           test "$code" -eq 1
           grep -q 'Рядок 3, поле value' out/lab06-broken.err
           test ! -e out/lab06-broken.txt
+      - name: Lab 7 CLI and report compatibility with lab 6
+        run: |
+          "$WHEEL_PY" -m kzp_lab07.cli --version
+          "$WHEEL_PY" -m kzp_lab07.cli data/input.csv out/lab07-report.txt
+          diff out/lab06-report.txt out/lab07-report.txt
+          "$WHEEL_PY" -m kzp_lab07.cli data/empty.csv out/lab07-empty.txt
+          diff out/lab06-empty.txt out/lab07-empty.txt
+          for threshold in 0 120.5 200; do
+            "$WHEEL_PY" -m kzp_lab06.cli data/input.csv "out/lab06-t$threshold.txt" --threshold "$threshold" > /dev/null
+            "$WHEEL_PY" -m kzp_lab07.cli data/input.csv "out/lab07-t$threshold.txt" --threshold "$threshold" > /dev/null
+            diff "out/lab06-t$threshold.txt" "out/lab07-t$threshold.txt"
+          done
+          set +e
+          "$WHEEL_PY" -m kzp_lab07.cli data/broken.csv out/lab07-broken.txt 2> out/lab07-broken.err
+          code=$?
+          set -e
+          test "$code" -eq 1
+          diff out/lab06-broken.err out/lab07-broken.err
+          test ! -e out/lab07-broken.txt
+          echo "Lab 6 and lab 7 reports are identical"
       - name: Upload wheel
         if: ${{ success() }}
         uses: actions/upload-artifact@v4
